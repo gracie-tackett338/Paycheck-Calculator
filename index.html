@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paycheck Playground</title>
+  <meta name="description" content="A simple, shareable paycheck calculator with a URL you can copy and send." />
+  <!-- Tailwind via CDN for quick styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --brand: #0ea5e9; }
+    body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+    .card { @apply bg-white rounded-2xl shadow-md p-5 md:p-6; }
+    .label { @apply block text-sm font-medium text-slate-600 mb-1; }
+    .field { @apply w-full rounded-xl border border-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400; }
+    .pill { @apply inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <header class="max-w-5xl mx-auto px-4 pt-8 pb-4">
+    <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">Paycheck Playground</h1>
+    <p class="text-slate-600 mt-1">Quick, visual paycheck math. Make changes ➜ share the link. Defaults assume <span class="font-semibold">no state income tax (Florida)</span>.</p>
+  </header>
+
+  <main class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-5 px-4 pb-24">
+    <!-- Inputs -->
+    <section class="card">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-bold">Inputs</h2>
+        <button id="shareBtn" class="inline-flex items-center gap-2 rounded-xl bg-sky-500 text-white font-semibold px-3 py-2 hover:bg-sky-600 active:translate-y-px" title="Copy a shareable link with your current settings">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M3.9 12a5.1 5.1 0 0 1 5.1-5.1h3v2h-3a3.1 3.1 0 1 0 0 6.2h3v2h-3A5.1 5.1 0 0 1 3.9 12Zm6-1h4v2h-4v-2Zm5.1-4.1h-3v-2h3A5.1 5.1 0 1 1 20.1 12a5.1 5.1 0 0 1-5.1 5.1h-3v-2h3a3.1 3.1 0 1 0 0-6.2Z"/></svg>
+          Share
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="label">Pay type</label>
+          <select id="pt" class="field">
+            <option value="hourly">Hourly</option>
+            <option value="salary">Salary</option>
+          </select>
+        </div>
+        <div id="rateWrap">
+          <label class="label">Hourly rate ($)</label>
+          <input id="r" type="number" class="field" min="0" step="0.01" value="15"/>
+        </div>
+        <div id="hoursWrap">
+          <label class="label">Hours per period</label>
+          <input id="h" type="number" class="field" min="0" step="0.1" value="20"/>
+        </div>
+        <div id="salaryWrap" class="hidden">
+          <label class="label">Annual salary ($)</label>
+          <input id="s" type="number" class="field" min="0" step="100" value="45000"/>
+        </div>
+        <div>
+          <label class="label">Pay frequency</label>
+          <select id="per" class="field">
+            <option value="weekly">Weekly</option>
+            <option value="biweekly" selected>Bi‑weekly</option>
+            <option value="semimonthly">Semi‑monthly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Pre‑tax deductions ($)</label>
+          <input id="pre" type="number" class="field" min="0" step="1" value="0"/>
+        </div>
+        <div>
+          <label class="label">Federal withholding (simple %)</label>
+          <input id="fp" type="number" class="field" min="0" step="0.1" value="10"/>
+          <p class="text-xs text-slate-500 mt-1">For class demos we use a simple percentage instead of the full IRS tables.</p>
+        </div>
+        <div>
+          <label class="label">State income tax (%)</label>
+          <input id="sp" type="number" class="field" min="0" step="0.1" value="0"/>
+          <p class="text-xs text-slate-500 mt-1">Florida is <span class="font-semibold">0%</span>.</p>
+        </div>
+        <div>
+          <label class="label">Extra custom deductions ($)</label>
+          <input id="cdAmount" type="number" class="field" min="0" step="1" value="0"/>
+          <p class="text-xs text-slate-500 mt-1">Use for post‑tax items (e.g., union dues).</p>
+        </div>
+        <div>
+          <label class="label">Label for extra deduction</label>
+          <input id="cdLabel" class="field" placeholder="e.g., Union Dues"/>
+        </div>
+      </div>
+
+      <div class="mt-4 flex gap-3">
+        <button id="addDeduction" class="rounded-xl border border-slate-300 px-3 py-2 font-medium hover:bg-slate-100">Add deduction</button>
+        <button id="resetBtn" class="rounded-xl border border-slate-300 px-3 py-2 font-medium hover:bg-slate-100">Reset</button>
+      </div>
+
+      <div id="deductionsList" class="mt-4 space-y-2"></div>
+
+      <p class="mt-6 text-xs text-slate-500">Social Security (6.2%) and Medicare (1.45%) are applied automatically. Wage‑base caps are ignored for simplicity in demos.</p>
+    </section>
+
+    <!-- Results -->
+    <section class="card">
+      <h2 class="text-xl font-bold mb-4">Paycheck Breakdown</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="pill"><span class="text-slate-500">Gross</span><span id="gross" class="font-semibold">$0.00</span></div>
+        <div class="pill"><span class="text-slate-500">Federal</span><span id="fed" class="font-semibold">$0.00</span></div>
+        <div class="pill"><span class="text-slate-500">Social Security</span><span id="ss" class="font-semibold">$0.00</span></div>
+        <div class="pill"><span class="text-slate-500">Medicare</span><span id="med" class="font-semibold">$0.00</span></div>
+        <div class="pill"><span class="text-slate-500">State</span><span id="state" class="font-semibold">$0.00</span></div>
+        <div class="pill"><span class="text-slate-500">Other</span><span id="other" class="font-semibold">$0.00</span></div>
+      </div>
+
+      <div class="mt-6 bg-slate-100 rounded-2xl p-4">
+        <div class="flex items-baseline justify-between">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-slate-500">Net pay</p>
+            <p id="net" class="text-3xl font-extrabold">$0.00</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs text-slate-500">Per period</p>
+            <p id="perLabel" class="font-medium">Bi‑weekly</p>
+          </div>
+        </div>
+        <div class="mt-3 text-sm text-slate-600">
+          <p>Pre‑tax deducted: <span id="pretaxDisp" class="font-semibold">$0.00</span></p>
+          <p>Custom deductions: <span id="customDisp" class="font-semibold">$0.00</span></p>
+        </div>
+      </div>
+
+      <details class="mt-6">
+        <summary class="cursor-pointer font-semibold">See assumptions</summary>
+        <ul class="list-disc ml-5 mt-2 text-sm text-slate-600 space-y-1">
+          <li>Simple percentage method for federal and state withholding to keep the math transparent for students.</li>
+          <li>Social Security at 6.2% and Medicare at 1.45% of <em>taxable</em> wages after pre‑tax deductions.</li>
+          <li>State income tax defaults to 0% (Florida). You can set a value for demos about other states.</li>
+          <li>URL encodes settings so you can share or bookmark a scenario.</li>
+        </ul>
+      </details>
+
+      <div class="mt-6">
+        <h3 class="font-semibold mb-2">Share this scenario</h3>
+        <div class="flex gap-2">
+          <input id="shareUrl" class="field" readonly />
+          <button id="copyBtn" class="rounded-xl border border-slate-300 px-3 py-2 font-medium hover:bg-slate-100">Copy</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-5xl mx-auto px-4 pb-10 text-xs text-slate-500">
+    <p>Built for classroom demos. Not tax advice.</p>
+  </footer>
+
+  <script>
+    // --- Utilities ---
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => n.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+    const enc = (obj) => btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+    const dec = (s) => JSON.parse(decodeURIComponent(escape(atob(s))));
+
+    const frequencyDivisors = {
+      weekly: 52,
+      biweekly: 26,
+      semimonthly: 24,
+      monthly: 12,
+    };
+
+    // --- State ---
+    let state = {
+      pt: 'hourly',    // pay type: hourly | salary
+      r: 15,           // hourly rate
+      h: 20,           // hours per period
+      s: 45000,        // annual salary
+      per: 'biweekly', // pay frequency
+      fp: 10,          // federal percent
+      sp: 0,           // state percent (default FL 0%)
+      pre: 0,          // pre-tax amount
+      cd: [],          // custom deductions [{label, amt}]
+    };
+
+    function loadFromHash() {
+      const hash = location.hash.slice(1);
+      if (!hash) return;
+      try {
+        const obj = dec(hash);
+        state = { ...state, ...obj };
+      } catch (e) {
+        console.warn('Bad hash, ignoring.', e);
+      }
+    }
+
+    function pushToUI() {
+      $('pt').value = state.pt;
+      $('r').value = state.r;
+      $('h').value = state.h;
+      $('s').value = state.s;
+      $('per').value = state.per;
+      $('fp').value = state.fp;
+      $('sp').value = state.sp;
+      $('pre').value = state.pre;
+      renderCustom();
+      togglePayType();
+      calc();
+    }
+
+    function pullFromUI() {
+      state.pt = $('pt').value;
+      state.r = +$('r').value || 0;
+      state.h = +$('h').value || 0;
+      state.s = +$('s').value || 0;
+      state.per = $('per').value;
+      state.fp = +$('fp').value || 0;
+      state.sp = +$('sp').value || 0;
+      state.pre = +$('pre').value || 0;
+      // cd handled separately
+    }
+
+    function togglePayType() {
+      const hourly = state.pt === 'hourly';
+      $('rateWrap').classList.toggle('hidden', !hourly);
+      $('hoursWrap').classList.toggle('hidden', !hourly);
+      $('salaryWrap').classList.toggle('hidden', hourly);
+    }
+
+    function periodGross() {
+      if (state.pt === 'hourly') return state.r * state.h;
+      const perYear = state.s;
+      const divisor = frequencyDivisors[state.per] || 26;
+      return perYear / divisor;
+    }
+
+    function calc() {
+      pullFromUI();
+      const perGross = Math.max(0, periodGross());
+      const pre = Math.min(state.pre, perGross);
+      const taxable = Math.max(0, perGross - pre);
+
+      const fed = taxable * (state.fp / 100);
+      const ss = taxable * 0.062;    // simplifying assumption
+      const med = taxable * 0.0145;  // simplifying assumption
+      const stateTax = taxable * (state.sp / 100);
+
+      const other = state.cd.reduce((sum, d) => sum + (Number(d.amt) || 0), 0);
+      const net = perGross - pre - fed - ss - med - stateTax - other;
+
+      $('gross').textContent = fmt(perGross);
+      $('fed').textContent = fmt(fed);
+      $('ss').textContent = fmt(ss);
+      $('med').textContent = fmt(med);
+      $('state').textContent = fmt(stateTax);
+      $('other').textContent = fmt(other);
+      $('net').textContent = fmt(net);
+      $('pretaxDisp').textContent = fmt(pre);
+      $('customDisp').textContent = fmt(other);
+
+      const perLabelMap = { weekly: 'Weekly', biweekly: 'Bi‑weekly', semimonthly: 'Semi‑monthly', monthly: 'Monthly' };
+      $('perLabel').textContent = perLabelMap[state.per] || 'Per period';
+
+      // Keep the share URL fresh
+      const url = `${location.origin}${location.pathname}#${enc(shareableState())}`;
+      $('shareUrl').value = url;
+    }
+
+    function shareableState() {
+      // Only include fields that define the scenario
+      return {
+        pt: state.pt,
+        r: state.r,
+        h: state.h,
+        s: state.s,
+        per: state.per,
+        fp: state.fp,
+        sp: state.sp,
+        pre: state.pre,
+        cd: state.cd,
+      };
+    }
+
+    function renderCustom() {
+      const box = $('deductionsList');
+      box.innerHTML = '';
+      if (!state.cd.length) {
+        box.innerHTML = '<p class="text-sm text-slate-500">No custom deductions added.</p>';
+        return;
+      }
+      state.cd.forEach((d, i) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-medium truncate">${d.label || 'Custom deduction'}</div>
+            <div class="text-sm text-slate-500">${fmt(Number(d.amt)||0)}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="text-sky-700 hover:underline" data-edit="${i}">Edit</button>
+            <button class="text-red-600 hover:underline" data-del="${i}">Remove</button>
+          </div>`;
+        box.appendChild(row);
+      });
+
+      // Wire up edit/remove
+      box.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', (e) => {
+        const idx = +e.currentTarget.getAttribute('data-del');
+        state.cd.splice(idx, 1);
+        renderCustom();
+        calc();
+      }));
+      box.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', (e) => {
+        const idx = +e.currentTarget.getAttribute('data-edit');
+        const item = state.cd[idx];
+        const label = prompt('Label', item.label || '');
+        if (label === null) return;
+        const amtStr = prompt('Amount ($)', String(item.amt || 0));
+        if (amtStr === null) return;
+        const amt = Number(amtStr);
+        if (!isFinite(amt) || amt < 0) return alert('Please enter a valid non‑negative number.');
+        state.cd[idx] = { label, amt };
+        renderCustom();
+        calc();
+      }));
+    }
+
+    // --- Events ---
+    ['pt','r','h','s','per','fp','sp','pre'].forEach(id => $(id).addEventListener('input', () => {
+      if (id === 'pt') togglePayType();
+      calc();
+    }));
+
+    $('addDeduction').addEventListener('click', () => {
+      const amt = Number($('cdAmount').value || 0);
+      if (!isFinite(amt) || amt < 0) return alert('Please enter a valid non‑negative number.');
+      const label = $('cdLabel').value.trim() || 'Custom deduction';
+      state.cd.push({ label, amt });
+      $('cdAmount').value = 0;
+      $('cdLabel').value = '';
+      renderCustom();
+      calc();
+    });
+
+    $('resetBtn').addEventListener('click', () => {
+      state = { pt: 'hourly', r: 15, h: 20, s: 45000, per: 'biweekly', fp: 10, sp: 0, pre: 0, cd: [] };
+      pushToUI();
+    });
+
+    $('shareBtn').addEventListener('click', () => {
+      const url = `${location.origin}${location.pathname}#${enc(shareableState())}`;
+      $('shareUrl').value = url;
+      navigator.clipboard.writeText(url).then(() => {
+        $('shareBtn').textContent = 'Link copied!';
+        setTimeout(() => $('shareBtn').textContent = 'Share', 1200);
+      });
+    });
+
+    $('copyBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText($('shareUrl').value);
+      $('copyBtn').textContent = 'Copied!';
+      setTimeout(() => $('copyBtn').textContent = 'Copy', 1200);
+    });
+
+    // --- Init ---
+    loadFromHash();
+    pushToUI();
+
+    // If the given link used your sample format, it will populate the fields.
+    // Example from your message decodes to:
+    // {"pt":"hourly","r":15,"h":20,"per":"biweekly","fm":"simple","fp":10,"sp":3.5,"pre":0,"t":500,"cd":[]}
+    // We ignore unknown keys (fm, t) safely.
+
+  </script>
+</body>
+</html>
